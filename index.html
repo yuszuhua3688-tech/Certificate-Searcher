@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <!-- 行動端優先核心：確保網頁在手機上寬度完美貼合，字體不縮小 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NTU ICL - Certificate Search System</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: #f8fafc; color: #334155; padding: 20px 15px; -webkit-text-size-adjust: 100%; }
+        .container { max-width: 480px; margin: 20px auto 40px auto; background: #ffffff; border-radius: 16px; box-shadow: 0 4px 25px rgba(0, 0, 0, 0.06); padding: 32px 24px; text-align: center; }
+        
+        /* ICL 官方品牌紅視覺 */
+        .logo-title { font-size: 22px; font-weight: 800; color: #E3121A; margin-bottom: 4px; letter-spacing: 1px; }
+        .logo-subtitle { font-size: 13px; color: #64748B; font-weight: 600; line-height: 1.4; }
+        .divider { height: 3px; background-color: #E3121A; width: 45px; margin: 14px auto 24px auto; border-radius: 2px; }
+        
+        .instruction { font-size: 14px; color: #475569; margin-bottom: 24px; line-height: 1.6; }
+        .input-group { margin-bottom: 18px; }
+        
+        /* 手機端專屬輸入框優化 */
+        input[type="text"] { 
+            width: 100%; 
+            padding: 14px 16px; 
+            border: 2px solid #cbd5e1; 
+            border-radius: 8px; 
+            outline: none; 
+            text-transform: uppercase; 
+            text-align: center; 
+            letter-spacing: 2px; 
+            font-weight: bold; 
+            color: #1e293b; 
+            transition: border-color 0.2s; 
+            /* 關鍵防呆：手機瀏覽器在 16px(含)以上才不會觸發 iOS 強制放大畫面 */
+            font-size: 16px; 
+            -webkit-appearance: none;
+        }
+        input[type="text"]:focus { border-color: #E3121A; }
+        
+        /* 手機端專屬大面積易點擊按鈕 */
+        .btn-search { 
+            width: 100%; 
+            background-color: #E3121A; 
+            color: white; 
+            border: none; 
+            padding: 14px; 
+            font-size: 16px; 
+            font-weight: bold; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            transition: background-color 0.2s; 
+            box-shadow: 0 4px 12px rgba(227, 18, 26, 0.2); 
+            /* 移除行動裝置上 300ms 的點擊延遲，點按反應更靈敏 */
+            touch-action: manipulation; 
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-search:active { background-color: #b80c12; }
+        
+        .error-message { color: #df2020; font-size: 13px; margin-top: 8px; text-align: left; display: none; font-weight: 500; line-height: 1.5; background-color: #fef2f2; padding: 10px; border-radius: 6px; }
+        .result-panel { margin-top: 28px; padding-top: 20px; border-top: 1px dashed #e2e8f0; display: none; }
+        
+        /* 區塊化垂直語系排版：防止手機螢幕混雜難讀 */
+        .lang-block { text-align: left; line-height: 1.6; }
+        .lang-block.en { margin-top: 14px; padding-top: 14px; border-top: 1px solid #f1f5f9; color: #475569; font-size: 13.5px; }
+        
+        /* 查詢成功視覺 */
+        .result-code-container { margin: 8px 0 20px 0; }
+        .result-code { font-size: 34px; font-weight: 800; color: #E3121A; background: #fdf2f2; padding: 10px 24px; border-radius: 12px; display: inline-block; min-width: 140px; text-align: center; border: 1px solid #fecdd3; }
+        
+        /* 查詢異常與查無資料視覺 */
+        .result-fail { color: #334155; font-size: 14px; line-height: 1.6; background: #fff7ed; padding: 18px; border-radius: 8px; border-left: 4px solid #ea580c; }
+        .result-notfound { color: #334155; font-size: 14px; line-height: 1.6; background: #f8fafc; padding: 18px; border-radius: 8px; border-left: 4px solid #64748B; }
+        
+        .footer { margin-top: 40px; font-size: 11px; color: #94a3b8; text-align: center; line-height: 1.6; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo-title">NTU ICL</div>
+        <div class="logo-subtitle">國際學伴計畫 - 期末結業式<br>Final Ceremony</div>
+        <div class="divider"></div>
+        
+        <div class="instruction">
+            請在下方輸入您的學號查詢證書編號<br>
+            Please enter your Student ID to check your certificate number.
+        </div>
+        
+        <div class="input-group">
+            <input type="text" id="studentIdInput" placeholder="Student ID (e.g. B12345678)" maxlength="9" autocomplete="off">
+            <div id="errorMsg" class="error-message"></div>
+        </div>
+        
+        <button class="btn-search" onclick="performQuery()">查詢 / Search</button>
+        <div id="resultPanel" class="result-panel"></div>
+    </div>
+    
+    <div class="footer">
+        &copy; NTU International Companions for Learning. <br>
+        本系統採取去識別化技術，保障個人資訊隱私安全。<br>
+        Data de-identification is applied to protect user privacy.
+    </div>
+
+    <script>
+        const inputEl = document.getElementById('studentIdInput');
+        inputEl.addEventListener('input', function() {
+            this.value = this.value.toUpperCase();
+            document.getElementById('errorMsg').style.display = 'none';
+        });
+
+        function performQuery() {
+            const rawInput = inputEl.value.trim();
+            const errorMsgEl = document.getElementById('errorMsg');
+            const resultPanelEl = document.getElementById('resultPanel');
+            resultPanelEl.style.display = 'none';
+            
+            const idRegex = /^[A-Z][0-9]{8}$/;
+            
+            if (!rawInput) {
+                errorMsgEl.innerHTML = '⚠️ 請輸入學號，欄位不可為空。<br>Please enter your Student ID.';
+                errorMsgEl.style.display = 'block';
+                return;
+            }
+            if (!idRegex.test(rawInput)) {
+                errorMsgEl.innerHTML = '⚠️ 學號格式錯誤。請輸入1位英文字母搭配8碼數字。<br>Invalid format. Please enter 1 letter and 8 digits.';
+                errorMsgEl.style.display = 'block';
+                return;
+            }
+
+            fetch('data.json')
+                .then(response => {
+                    if (!response.ok) throw new Error('無法讀取資料庫');
+                    return response.json();
+                })
+                .then(data => {
+                    const match = data.find(item => item.id === rawInput);
+                    resultPanelEl.style.display = 'block';
+                    
+                    if (match) {
+                        // 情況一：完全通過 (正常件)
+                        if (!match.status || match.status.trim() === '') {
+                            resultPanelEl.innerHTML = `
+                                <div class="result-success">
+                                    <div class="result-code-container">
+                                        <div style="font-size: 13px; color: #64748B; margin-bottom: 6px; font-weight: 500;">證書編號 / Certificate No.</div>
+                                        <div class="result-code">${match.code}</div>
+                                    </div>
+                                    
+                                    <!-- 中文區塊 -->
+                                    <div class="lang-block zh" style="text-align: center;">
+                                        <p style="font-weight: bold; color: #E3121A; font-size: 15px;">請至【工讀生櫃檯】依照編號領取證書。</p>
+                                    </div>
+                                    
+                                    <!-- 英文區塊 -->
+                                    <div class="lang-block en" style="text-align: center;">
+                                        <p style="font-weight: 500;">Please proceed to the <b>[Student Worker Desk]</b> and claim your certificate by your number.</p>
+                                    </div>
+                                </div>`;
+                        } else {
+                            // 情況二：異常件分流 (有缺件)
+                            let reasonZh = '';
+                            let reasonEn = '';
+                            
+                            if (match.status === 'F') {
+                                reasonZh = '尚未填寫結業問卷 (Final Survey)';
+                                reasonEn = 'Missing Final Survey';
+                            } else if (match.status === 'R') {
+                                reasonZh = '週誌 (Weekly Report) 尚有缺交';
+                                reasonEn = 'Missing Weekly Report(s)';
+                            } else if (match.status === 'S') {
+                                reasonZh = '出席率或特殊補件尚待核對';
+                                reasonEn = 'Attendance issues or pending documents';
+                            }
+                            
+                            resultPanelEl.innerHTML = `
+                                <div class="result-fail">
+                                    <div style="font-size: 16px; font-weight: bold; color: #ea580c; margin-bottom: 12px; text-align: center;">
+                                        ⚠️ 證書保管中 (有缺件) / Pending (Missing Requirements)
+                                    </div>
+                                    <div style="text-align: center; margin-bottom: 14px;">
+                                        <span style="font-size: 13px; color: #64748B;">您的編號 / Certificate No.:</span> 
+                                        <b style="color: #1e293b; font-size: 16px; margin-left: 4px;">${match.code}</b>
+                                    </div>
+                                    
+                                    <!-- 中文區塊 -->
+                                    <div class="lang-block zh">
+                                        <p><b>原因：</b><span style="color: #df2020; font-weight: bold;">${reasonZh}</span></p>
+                                        <p style="margin-top: 6px; color: #334155;"><b style="color: #df2020;">[請勿排隊]</b> 請直接至<b>【Help Desk (正職助理櫃檯)】</b>辦理補件，完成後方可領取證書。</p>
+                                    </div>
+                                    
+                                    <!-- 英文區塊 -->
+                                    <div class="lang-block en">
+                                        <p><b>Reason:</b> <span style="color: #df2020; font-weight: bold;">${reasonEn}</span></p>
+                                        <p style="margin-top: 6px;"><b style="color: #df2020;">[DO NOT LINE UP]</b> Please proceed directly to the <b>[Help Desk / Program Coordinator]</b> to complete your submission before collecting your certificate.</p>
+                                    </div>
+                                </div>`;
+                        }
+                    } else {
+                        // 情況三：查無資料
+                        resultPanelEl.innerHTML = `
+                            <div class="result-notfound">
+                                <div style="font-size: 16px; font-weight: bold; color: #475569; margin-bottom: 12px; text-align: center;">
+                                    🔍 查無此學號資料 / Student ID Not Found
+                                </div>
+                                <!-- 中文區塊 -->
+                                <div class="lang-block zh">
+                                    <p>請確認輸入是否正確。若確認無誤，請洽現場工讀生進行人工核對。</p>
+                                </div>
+                                <!-- 英文區塊 -->
+                                <div class="lang-block en">
+                                    <p>Please double-check your ID. If it is correct, contact the staff on-site for manual verification.</p>
+                                </div>
+                            </div>`;
+                    }
+                })
+                .catch(error => {
+                    resultPanelEl.style.display = 'block';
+                    resultPanelEl.innerHTML = `
+                        <div class="result-notfound" style="border-left-color: #df2020; background: #fef2f2;">
+                            <strong style="color: #df2020;">❌ 安全性瀏覽限制 / Connection Error</strong><br>
+                            <span style="display: block; margin-top: 6px; line-height: 1.5; font-size: 13px;">
+                                中：請點選 VS Code 右下角的 "Go Live" 開啟網頁。若已上線，請檢查網路連線。<br>
+                                EN: Please click "Go Live" in VS Code to run the server locally.
+                            </span>
+                        </div>`;
+                });
+        }
+    </script>
+</body>
+</html>
